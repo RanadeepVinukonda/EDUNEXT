@@ -1,0 +1,268 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* EduAlTech Design System - Clean, Premium, Green-Accented */
+
+@layer base {
+  :root {
+    /* Core Backgrounds */
+    --background: 0 0% 99%;
+    --foreground: 220 20% 15%;
+
+    /* Cards & Surfaces */
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 15%;
+
+    /* Popover */
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 20% 15%;
+
+    /* Primary - Deep Green */
+    --primary: 152 58% 32%;
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 152 58% 26%;
+    --primary-light: 152 58% 94%;
+    --primary-glow: 152 58% 40%;
+
+    /* Secondary - Soft Slate */
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 20% 25%;
+
+    /* Muted */
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 10% 50%;
+
+    /* Accent - Teal touch */
+    --accent: 168 55% 45%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Destructive */
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Borders & Inputs */
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 152 58% 42%;
+
+    /* Radius */
+    --radius: 0.75rem;
+
+    /* Glassmorphism */
+    --glass-bg: 0 0% 100% / 0.7;
+    --glass-border: 0 0% 100% / 0.3;
+    --glass-shadow: 220 20% 15% / 0.08;
+
+    /* Gradients */
+    --gradient-primary: linear-gradient(
+      135deg,
+      hsl(152 58% 32%) 0%,
+      hsl(168 55% 38%) 100%
+    );
+    --gradient-hero: linear-gradient(
+      180deg,
+      hsl(152 58% 97%) 0%,
+      hsl(0 0% 100%) 100%
+    );
+    --gradient-card: linear-gradient(
+      145deg,
+      hsl(0 0% 100%) 0%,
+      hsl(152 58% 97%) 100%
+    );
+    --gradient-glow: radial-gradient(
+      ellipse at center,
+      hsl(152 58% 32% / 0.15) 0%,
+      transparent 70%
+    );
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px hsl(var(--glass-shadow));
+    --shadow-md: 0 4px 12px hsl(var(--glass-shadow));
+    --shadow-lg: 0 8px 30px hsl(var(--glass-shadow));
+    --shadow-xl: 0 20px 50px hsl(220 20% 15% / 0.12);
+    --shadow-glow: 0 0 40px hsl(152 58% 32% / 0.2);
+    --shadow-card: 0 4px 24px hsl(220 20% 15% / 0.06);
+
+    /* Sidebar */
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 220 20% 25%;
+    --sidebar-primary: 152 58% 42%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 152 58% 96%;
+    --sidebar-accent-foreground: 152 58% 30%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 152 58% 42%;
+  }
+
+  .dark {
+    --background: 222 30% 8%;
+    --foreground: 210 40% 98%;
+
+    --card: 222 30% 11%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222 30% 11%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 152 55% 50%;
+    --primary-foreground: 220 30% 8%;
+    --primary-hover: 152 55% 55%;
+    --primary-light: 152 55% 15%;
+    --primary-glow: 152 55% 45%;
+
+    --secondary: 222 25% 15%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 222 25% 15%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 168 50% 40%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62% 40%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 222 25% 18%;
+    --input: 222 25% 18%;
+    --ring: 152 55% 50%;
+
+    --glass-bg: 222 30% 11% / 0.8;
+    --glass-border: 0 0% 100% / 0.1;
+    --glass-shadow: 0 0% 0% / 0.3;
+
+    --sidebar-background: 222 30% 10%;
+    --sidebar-foreground: 210 40% 90%;
+    --sidebar-primary: 152 55% 50%;
+    --sidebar-primary-foreground: 220 30% 8%;
+    --sidebar-accent: 222 25% 15%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 222 25% 18%;
+    --sidebar-ring: 152 55% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    @apply font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+  /* Glass Card Effect */
+  .glass-card {
+    @apply bg-card/70 backdrop-blur-xl border border-white/20 rounded-2xl;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Gradient Text */
+  .gradient-text {
+    @apply bg-clip-text text-transparent;
+    background-image: var(--gradient-primary);
+  }
+
+  /* Hero Glow Effect */
+  .hero-glow {
+    position: absolute;
+    width: 600px;
+    height: 600px;
+    background: var(--gradient-glow);
+    filter: blur(80px);
+    pointer-events: none;
+  }
+
+  /* Smooth Card Hover */
+  .hover-lift {
+    @apply transition-all duration-300 ease-out;
+  }
+  .hover-lift:hover {
+    @apply -translate-y-1;
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Section Container */
+  .section-container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Feature Icon */
+  .feature-icon {
+    @apply w-12 h-12 rounded-xl flex items-center justify-center;
+    background: var(--gradient-primary);
+    box-shadow: var(--shadow-glow);
+  }
+
+  /* Nav Link Underline Animation */
+  .nav-link {
+    @apply relative text-muted-foreground hover:text-foreground transition-colors duration-200;
+  }
+  .nav-link::after {
+    content: "";
+    @apply absolute bottom-0 left-0 w-full h-0.5 bg-primary scale-x-0 origin-left transition-transform duration-300;
+  }
+  .nav-link:hover::after {
+    @apply scale-x-100;
+  }
+
+  /* Pricing Card Popular */
+  .pricing-popular {
+    @apply relative border-2 border-primary;
+  }
+  .pricing-popular::before {
+    content: "Most Popular";
+    @apply absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 text-xs font-semibold text-primary-foreground bg-primary rounded-full;
+  }
+
+  /* Dashboard Preview */
+  .dashboard-preview {
+    @apply rounded-2xl overflow-hidden;
+    box-shadow: var(--shadow-xl);
+  }
+}
+
+@layer utilities {
+  /* Animation Delays */
+  .animation-delay-100 {
+    animation-delay: 100ms;
+  }
+  .animation-delay-200 {
+    animation-delay: 200ms;
+  }
+  .animation-delay-300 {
+    animation-delay: 300ms;
+  }
+  .animation-delay-400 {
+    animation-delay: 400ms;
+  }
+  .animation-delay-500 {
+    animation-delay: 500ms;
+  }
+
+  /* Custom Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    @apply bg-muted rounded-full;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-primary/30 rounded-full hover:bg-primary/50;
+  }
+}
