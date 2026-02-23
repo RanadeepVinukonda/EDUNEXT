@@ -1,12 +1,21 @@
--- Enable UUID extension
 create extension if not exists "uuid-ossp";
+create extension if not exists "pgcrypto";
 
--- Clean up existing tables if they exist (to ensure fresh start as requested)
-drop table if exists public.enrollments;
-drop table if exists public.modules;
-drop table if exists public.courses;
-drop table if exists public.profiles;
-drop table if exists public.admins;
+-- Clean up existing db objects for a fresh start (idempotent)
+-- Drop trigger/function for profile auto-creation
+drop trigger if exists on_auth_user_created on auth.users;
+drop function if exists public.handle_new_user();
+
+-- Drop helper RPCs for admins
+drop function if exists public.admin_set_password(text, text);
+drop function if exists public.admin_verify(text, text);
+
+-- Drop tables in dependency order with CASCADE
+drop table if exists public.enrollments cascade;
+drop table if exists public.modules cascade;
+drop table if exists public.courses cascade;
+drop table if exists public.profiles cascade;
+drop table if exists public.admins cascade;
 
 -- 1. Admins Table (Independent of auth.users)
 create table public.admins (
@@ -14,6 +23,7 @@ create table public.admins (
   email text unique not null,
   full_name text,
   role text default 'admin',
+  password_hash text,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -32,6 +42,28 @@ create table public.profiles (
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Robust trigger to auto-create profile on new auth user
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (
+    id, email, full_name, created_at, updated_at
+  ) values (
+    new.id,
+    new.email,
+    coalesce(nullif(new.raw_user_meta_data->>'full_name',''), split_part(new.email,'@',1)),
+    timezone('utc', now()),
+    timezone('utc', now())
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
 
 -- 3. Courses Table
 create table public.courses (
@@ -153,3 +185,125 @@ create policy "Users can update their own enrollments"
 -- For now, we rely on the application logic to gate admin features, but RLS should ideally enforce it too.
 -- Since the user requested "independent table", we can use a helper function in Supabase or just rely on the frontend + backend checks.
 -- A robust way is to have a trigger or a function `is_admin()` but for this task, I'll stick to the basic structure.
+
+-- Helper functions for admin password management
+create or replace function public.admin_set_password(p_email text, p_password text)
+returns void
+language plpgsql
+security definer
+as $$
+begin
+  insert into public.admins (email, password_hash)
+  values (lower(trim(p_email)), crypt(p_password, gen_salt('bf')))
+  on conflict (email) do update
+    set password_hash = excluded.password_hash;
+end;
+$$;
+
+create or replace function public.admin_verify(p_email text, p_password text)
+returns boolean
+language sql
+security definer
+as $$
+  select exists (
+    select 1 from public.admins
+    where email = lower(trim(p_email))
+      and (
+        (password_hash like '$%' and password_hash = crypt(p_password, password_hash))
+        or (password_hash is not null and password_hash not like '$%' and password_hash = p_password)
+      )
+  );
+$$;
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('course-content', 'course-content', true)
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('course-thumbnails', 'course-thumbnails', true)
+on conflict (id) do nothing;
+
+-- Storage RLS Policies
+-- Public read access for our buckets
+create policy if not exists "Public read avatars"
+  on storage.objects for select
+  using ( bucket_id = 'avatars' );
+
+create policy if not exists "Public read course-content"
+  on storage.objects for select
+  using ( bucket_id = 'course-content' );
+
+create policy if not exists "Public read course-thumbnails"
+  on storage.objects for select
+  using ( bucket_id = 'course-thumbnails' );
+
+-- Authenticated users can upload/update/delete ONLY within their own folder: '<uid>/*'
+create policy if not exists "Users upload own avatars"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'avatars'
+    and auth.role() = 'authenticated'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users update own avatars"
+  on storage.objects for update
+  using (
+    bucket_id = 'avatars'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users delete own avatars"
+  on storage.objects for delete
+  using (
+    bucket_id = 'avatars'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users upload own course-content"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'course-content'
+    and auth.role() = 'authenticated'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users update own course-content"
+  on storage.objects for update
+  using (
+    bucket_id = 'course-content'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users delete own course-content"
+  on storage.objects for delete
+  using (
+    bucket_id = 'course-content'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users upload own course-thumbnails"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'course-thumbnails'
+    and auth.role() = 'authenticated'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users update own course-thumbnails"
+  on storage.objects for update
+  using (
+    bucket_id = 'course-thumbnails'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );
+
+create policy if not exists "Users delete own course-thumbnails"
+  on storage.objects for delete
+  using (
+    bucket_id = 'course-thumbnails'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );

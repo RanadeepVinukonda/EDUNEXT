@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
@@ -23,18 +23,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Video, Check, X, AlertTriangle, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { isAdminSessionActive } from "@/lib/adminSession";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+type CourseRow = {
+  id: string;
+  title: string;
+  category: string | null;
+  price: number;
+  thumbnail_url: string | null;
+  status: string;
+  demo_video_url: string | null;
+  description: string | null;
+  profiles?: { full_name?: string | null; email?: string | null };
+};
+
 export default function AdminCourses() {
-  const [courses, setCourses] = useState<any[]>([]);
+  const [courses, setCourses] = useState<CourseRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCourse, setSelectedCourse] = useState<any | null>(null);
+  const [selectedCourse, setSelectedCourse] = useState<CourseRow | null>(null);
   const [feedback, setFeedback] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const fetchCourses = async () => {
+  if (!isAdminSessionActive()) {
+    navigate("/admin/login");
+  }
+
+  const fetchCourses = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from("courses")
@@ -53,11 +70,11 @@ export default function AdminCourses() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     fetchCourses();
-  }, []);
+  }, [fetchCourses]);
 
   const handleReview = async (status: 'published' | 'rejected' | 'suspended') => {
     if (!selectedCourse) return;

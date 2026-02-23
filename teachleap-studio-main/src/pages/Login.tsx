@@ -13,12 +13,14 @@ import {
   Loader2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { checkIsAdmin } from "@/lib/db";
+import { setAdminSession } from "@/lib/adminSession";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 const Login = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -27,9 +29,13 @@ const Login = () => {
 
   useEffect(() => {
     if (user) {
-      navigate("/dashboard");
+      if (userProfile?.role === "admin") {
+        navigate("/admin/users");
+      } else {
+        navigate("/dashboard");
+      }
     }
-  }, [user, navigate]);
+  }, [user, userProfile, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,21 +52,62 @@ const Login = () => {
     setLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      // 1) Try normal user login via Supabase Auth
+      const { error: authError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: password.trim(),
       });
 
-      if (error) throw error;
+      // 2) If normal login fails, try admin table login via RPC
+      if (authError) {
+        const { data: isAdminValid, error: adminRpcError } = await supabase.rpc(
+          "admin_verify",
+          {
+            p_email: email.trim().toLowerCase(),
+            p_password: password,
+          },
+        );
 
-      // Force navigation if useEffect is too slow
-      navigate("/dashboard");
-    } catch (error: any) {
-      // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (!adminRpcError && isAdminValid === true) {
+          setAdminSession(true);
+          navigate("/admin/users");
+          return;
+        }
+
+        // If admin RPC also fails, bubble up the original auth error
+        throw authError;
+      }
+
+      // Ensure profile exists (idempotent)
+      const { data: userRes } = await supabase.auth.getUser();
+      const authedUser = userRes?.user;
+      let finalEmail = email.trim();
+      if (authedUser) {
+        if (authedUser.email) finalEmail = authedUser.email;
+        await supabase
+          .from("profiles")
+          .upsert(
+            {
+              id: authedUser.id,
+              email: finalEmail,
+              full_name: authedUser.user_metadata?.full_name || authedUser.email?.split("@")[0] || "",
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" },
+          );
+      }
+
+      const isAdmin = await checkIsAdmin(authedUser?.email?.toLowerCase() || email.trim().toLowerCase());
+      if (isAdmin) {
+        navigate("/admin/users");
+      } else {
+        navigate("/dashboard");
+      }
+    } catch (error: unknown) {
       console.error("Login error:", error);
       toast({
         title: "Error logging in",
-        description: error.message || "Please try again later.",
+        description: error instanceof Error ? error.message : "Please try again later.",
         variant: "destructive",
       });
       setLoading(false);
@@ -73,13 +120,10 @@ const Login = () => {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 mb-8">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center">
-              <img src="/logo.png" alt="EduAltTech Logo" className="w-full h-full object-contain" />
+          <Link to="/" className="flex items-center mb-8">
+            <div className="w-24 h-24 rounded-xl flex items-center justify-center">
+              <img src="/logo.png" alt="Logo" className="w-24 h-24 object-contain" />
             </div>
-            <span className="font-display text-xl font-bold text-foreground">
-              Edu<span className="text-primary">Alt</span>Tech
-            </span>
           </Link>
 
           {/* Header */}
@@ -113,12 +157,44 @@ const Login = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Link
-                  to="/forgot-password"
+                <a
+                  href="#"
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    if (!email) {
+                      toast({
+                        title: "Enter your email",
+                        description: "Please type your email above first.",
+                        variant: "destructive",
+                      });
+                      return;
+                    }
+                    try {
+                      setLoading(true);
+                      const { error } = await supabase.auth.resetPasswordForEmail(
+                        email.trim(),
+                        { redirectTo: window.location.origin }
+                      );
+                      if (error) throw error;
+                      toast({
+                        title: "Password reset email sent",
+                        description: "Check your inbox for reset instructions.",
+                      });
+                    } catch (err) {
+                      toast({
+                        title: "Reset failed",
+                        description:
+                          err instanceof Error ? err.message : "Please try again.",
+                        variant: "destructive",
+                      });
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
                   className="text-sm text-primary hover:underline"
                 >
                   Forgot password?
-                </Link>
+                </a>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />

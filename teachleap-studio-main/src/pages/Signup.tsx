@@ -30,34 +30,53 @@ const Signup = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name || name.trim().length < 3) {
+      toast({
+        title: "Invalid name",
+        description: "Full name must be at least 3 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!email || !password) {
+      toast({
+        title: "Missing fields",
+        description: "Please enter email and password.",
+        variant: "destructive",
+      });
+      return;
+    }
     setLoading(true);
 
     try {
       const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
+        email: email.trim(),
+        password: password.trim(),
         options: {
           data: {
-            full_name: name,
+            full_name: name.trim(),
+            role: "seeker",
           },
         },
       });
 
       if (error) throw error;
 
-      // Manual Profile Creation (in case triggers aren't set up)
-      if (data.user) {
-        const { error: profileError } = await supabase.from("profiles").insert({
-          id: data.user.id,
-          email: email,
-          full_name: name,
-          updated_at: new Date().toISOString(),
-        });
-
-        if (profileError) {
-          console.error("Error creating profile:", profileError);
-          // Don't block success if profile fails (might already exist via trigger)
-        }
+      // Create profile if session exists (idempotent)
+      const { data: sessionRes } = await supabase.auth.getSession();
+      const authedUser = sessionRes?.session?.user;
+      if (authedUser) {
+        await supabase
+          .from("profiles")
+          .upsert(
+            {
+              id: authedUser.id,
+              email,
+              full_name: name,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" },
+          );
       }
 
       toast({
@@ -67,11 +86,13 @@ const Signup = () => {
 
       // Navigate to login
       navigate("/login");
-    } catch (error: any) {
-      // eslint-disable-line @typescript-eslint/no-explicit-any
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message || "Something went wrong during signup.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong during signup.",
         variant: "destructive",
       });
     } finally {
@@ -121,17 +142,14 @@ const Signup = () => {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 mb-8">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center">
+          <Link to="/" className="flex items-center mb-8">
+            <div className="w-24 h-24 rounded-xl flex items-center justify-center">
               <img
                 src="/logo.png"
-                alt="EduAltTech Logo"
-                className="w-full h-full object-contain"
+                alt="Logo"
+                className="w-24 h-24 object-contain"
               />
             </div>
-            <span className="font-display text-xl font-bold text-foreground">
-              Edu<span className="text-primary">Alt</span>Tech
-            </span>
           </Link>
 
           {/* Header */}

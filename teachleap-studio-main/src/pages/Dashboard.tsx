@@ -9,11 +9,7 @@ import {
   ChevronRight,
   Clock,
   Award,
-  Target,
   DollarSign,
-  Star,
-  TrendingUp,
-  BarChart3,
   Video,
   Upload,
   LucideIcon,
@@ -49,7 +45,13 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
 
   // Learner Data
-  const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
+  type EnrollmentRow = {
+    id: string;
+    completed?: boolean;
+    progress?: number;
+    courses: { title: string };
+  };
+  const [enrolledCourses, setEnrolledCourses] = useState<EnrollmentRow[]>([]);
   const [learnerStats, setLearnerStats] = useState({
     enrolled: 0,
     completed: 0,
@@ -57,7 +59,13 @@ const Dashboard = () => {
   });
 
   // Provider Data
-  const [providedCourses, setProvidedCourses] = useState<any[]>([]);
+  type ProvidedCourse = {
+    id: string;
+    title: string;
+    status: string;
+    description?: string | null;
+  };
+  const [providedCourses, setProvidedCourses] = useState<ProvidedCourse[]>([]);
   const [providerStats, setProviderStats] = useState({
     totalStudents: 0,
     totalRevenue: 0,
@@ -206,7 +214,7 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <main className="container mx-auto px-4 py-8 space-y-12">
+      <main className="container mx-auto px-4 pt-24 pb-8 space-y-12">
         {/* Welcome Section */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>

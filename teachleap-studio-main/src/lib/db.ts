@@ -12,6 +12,8 @@ export interface Profile {
   skills?: string[] | null;
   role?: "user" | "admin" | null; // Unified 'user', dynamic 'admin'
   created_at?: string;
+  updated_at?: string;
+  is_banned?: boolean;
 }
 
 export const getProfile = async (userId: string) => {

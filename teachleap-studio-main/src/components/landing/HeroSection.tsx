@@ -46,11 +46,6 @@ export const HeroSection = () => {
                   <ArrowRight className="w-5 h-5" />
                 </Link>
               </Button>
-              <Button variant="heroOutline" size="xl" asChild>
-                <Link to="/providers">
-                  Become a Provider
-                </Link>
-              </Button>
             </div>
 
             {/* Social Proof */}

@@ -1,272 +1,189 @@
+import { useEffect, useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { 
-  ArrowRight, 
-  BookOpen, 
-  Target, 
-  Users, 
-  Brain, 
-  Sparkles, 
-  CheckCircle,
-  TrendingUp,
-  Award,
-  Clock
-} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/lib/supabase";
+import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
+import { FeaturesSection } from "@/components/landing/FeaturesSection";
+import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
 
-const benefits = [
-  {
-    icon: Target,
-    title: "Structured Learning Paths",
-    description: "Follow clear, weekly study plans designed to help you progress consistently without overwhelm.",
-  },
-  {
-    icon: Users,
-    title: "Peer-to-Peer Support",
-    description: "Learn alongside fellow seekers who understand your struggles and celebrate your wins.",
-  },
-  {
-    icon: Brain,
-    title: "Mentor Accountability",
-    description: "Dedicated mentors track your progress and provide guidance when you need it most.",
-  },
-  {
-    icon: Sparkles,
-    title: "AI-Powered Recommendations",
-    description: "Get personalized content suggestions based on your learning style and goals.",
-  },
-];
+type Course = {
+  id: string;
+  title: string;
+  description: string;
+  category: string | null;
+  thumbnail_url: string | null;
+};
 
-const skillCards = [
-  { name: "Web Development", students: "1.2k", color: "primary" },
-  { name: "Data Science", students: "890", color: "accent" },
-  { name: "Digital Marketing", students: "650", color: "primary" },
-  { name: "UI/UX Design", students: "540", color: "accent" },
-  { name: "Business Strategy", students: "420", color: "primary" },
-  { name: "Communication", students: "380", color: "accent" },
-];
+type CourseWithCounts = Course & { enrollments_count?: number };
 
 const Seekers = () => {
+  const { user } = useAuth();
+  const [query, setQuery] = useState("");
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [popular, setPopular] = useState<CourseWithCounts[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const search = async () => {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("courses")
+          .select("*, enrollments(count)")
+          .eq("status", "published")
+          .ilike("title", `%${query}%`)
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        const mapped: CourseWithCounts[] = (data || []).map((c: any) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description,
+          category: c.category ?? null,
+          thumbnail_url: c.thumbnail_url,
+          enrollments_count: c.enrollments?.[0]?.count || 0,
+        }));
+        setCourses(mapped);
+        setPopular([...mapped].sort((a, b) => (b.enrollments_count || 0) - (a.enrollments_count || 0)).slice(0, 6));
+      } catch {
+        setCourses([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    search();
+  }, [query]);
+
+  const categories = Array.from(new Set(courses.map(c => c.category).filter(Boolean))) as string[];
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <main className="pt-24">
+          <div className="section-container py-12">
+            <div className="max-w-3xl">
+              <h1 className="font-display text-4xl md:text-5xl font-bold mb-4">
+                Learn with structure, peers, and real progress
+              </h1>
+              <p className="text-muted-foreground text-lg mb-6">
+                Get curated learning paths, weekly goals, and peer accountability.
+                Sign up to access full courses, track progress, and earn recognition.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Button variant="hero" size="lg" asChild>
+                  <Link to="/signup">Start as a Seeker</Link>
+                </Button>
+                <Button variant="outline" size="lg" asChild>
+                  <Link to="/login">Log In</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+          <HowItWorksSection />
+          <FeaturesSection />
+          <TestimonialsSection />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      
-      <main className="pt-20">
-        {/* Hero Section */}
-        <section className="py-20 lg:py-32 relative overflow-hidden">
-          <div 
-            className="absolute inset-0 -z-10"
-            style={{ background: "linear-gradient(180deg, hsl(152 58% 98%) 0%, hsl(0 0% 100%) 100%)" }}
-          />
-          <div className="hero-glow top-0 right-0 opacity-40" />
-          
-          <div className="section-container">
-            <div className="max-w-3xl mx-auto text-center">
-              <span className="inline-block px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-                For Seekers
-              </span>
-              <h1 className="font-display text-4xl lg:text-5xl xl:text-6xl font-bold text-foreground mb-6">
-                Discover your potential with{" "}
-                <span className="gradient-text">guided learning</span>
-              </h1>
-              <p className="text-lg lg:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-                Stop enrolling and start completing. Our structured approach helps you build real skills 
-                with accountability and peer support every step of the way.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Button variant="hero" size="xl" asChild>
-                  <Link to="/signup">
-                    Start Learning
-                    <ArrowRight className="w-5 h-5" />
-                  </Link>
-                </Button>
-                <Button variant="heroOutline" size="xl" asChild>
-                  <Link to="/pricing">View Plans</Link>
-                </Button>
-              </div>
-            </div>
+      <main className="pt-24">
+        <div className="section-container">
+          <div className="max-w-3xl mx-auto mb-8">
+            <h1 className="font-display text-3xl font-bold mb-4">Explore Courses</h1>
+            <Input
+              placeholder="Search by course title"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-12"
+            />
           </div>
-        </section>
-
-        {/* Benefits Section */}
-        <section className="py-20 lg:py-32">
-          <div className="section-container">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <h2 className="font-display text-3xl lg:text-4xl font-bold text-foreground mb-4">
-                Why seekers choose <span className="gradient-text">EduAltTech</span>
-              </h2>
-              <p className="text-muted-foreground text-lg">
-                We focus on execution, not just content. Here's what makes the difference.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-              {benefits.map((benefit, index) => (
-                <div key={benefit.title} className="glass-card p-8 hover-lift group">
-                  <div className="flex items-start gap-5">
-                    <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:shadow-glow transition-all duration-300">
-                      <benefit.icon className="w-7 h-7 text-primary group-hover:text-primary-foreground transition-colors" />
-                    </div>
+          <div className="mb-6">
+            <h2 className="font-display text-2xl font-semibold mb-3">Popular</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {popular.map((course) => (
+                <div key={course.id} className="glass-card p-6">
+                  <div className="flex items-center gap-4 mb-4">
+                    {course.thumbnail_url && (
+                      <img
+                        src={course.thumbnail_url}
+                        alt=""
+                        className="w-16 h-16 rounded object-cover"
+                      />
+                    )}
                     <div>
-                      <h3 className="font-display text-xl font-semibold text-foreground mb-2">
-                        {benefit.title}
-                      </h3>
-                      <p className="text-muted-foreground leading-relaxed">
-                        {benefit.description}
+                      <h3 className="font-semibold">{course.title}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Unique learners: {course.enrollments_count || 0}
                       </p>
                     </div>
                   </div>
+                  <p className="text-sm text-muted-foreground line-clamp-3">{course.description}</p>
                 </div>
               ))}
             </div>
           </div>
-        </section>
-
-        {/* Skill Discovery */}
-        <section className="py-20 lg:py-32 bg-muted/30">
-          <div className="section-container">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="inline-block px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
-                Skill Discovery
-              </span>
-              <h2 className="font-display text-3xl lg:text-4xl font-bold text-foreground mb-4">
-                Explore in-demand skills
-              </h2>
-              <p className="text-muted-foreground text-lg">
-                From tech to business, find courses taught by real practitioners.
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-              {skillCards.map((skill, index) => (
-                <div 
-                  key={skill.name}
-                  className="glass-card p-6 hover-lift cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                        {skill.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">{skill.students} learners</p>
-                    </div>
-                    <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Learning Path Preview */}
-        <section className="py-20 lg:py-32">
-          <div className="section-container">
-            <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-              <div>
-                <span className="inline-block px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-                  Personalized Paths
-                </span>
-                <h2 className="font-display text-3xl lg:text-4xl font-bold text-foreground mb-6">
-                  Your learning journey,{" "}
-                  <span className="gradient-text">structured for success</span>
-                </h2>
-                <p className="text-muted-foreground text-lg mb-8">
-                  Every seeker gets a personalized learning path based on their goals, 
-                  current skills, and available time. No more guessing what to learn next.
-                </p>
-
-                <div className="space-y-4">
-                  {[
-                    "Weekly structured study plans",
-                    "Progress tracking & analytics",
-                    "Peer group assignments",
-                    "Mentor check-ins",
-                  ].map((item) => (
-                    <div key={item} className="flex items-center gap-3">
-                      <CheckCircle className="w-5 h-5 text-primary" />
-                      <span className="text-foreground">{item}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <Button variant="hero" size="lg" className="mt-8" asChild>
-                  <Link to="/signup">
-                    Create Your Path
-                    <ArrowRight className="w-5 h-5" />
-                  </Link>
-                </Button>
-              </div>
-
-              <div className="glass-card p-8 hover-lift">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-display font-semibold text-foreground">Your Learning Path</h3>
-                  <span className="text-sm text-muted-foreground">Week 3 of 12</span>
-                </div>
-
-                <div className="space-y-4">
-                  {[
-                    { title: "Introduction to Python", status: "completed", icon: CheckCircle },
-                    { title: "Data Structures Basics", status: "completed", icon: CheckCircle },
-                    { title: "Working with APIs", status: "current", icon: TrendingUp },
-                    { title: "Building a Project", status: "upcoming", icon: Clock },
-                  ].map((item, index) => (
-                    <div 
-                      key={item.title}
-                      className={`flex items-center gap-4 p-4 rounded-xl ${
-                        item.status === "current" 
-                          ? "bg-primary/10 border-2 border-primary" 
-                          : "bg-muted/50"
-                      }`}
-                    >
-                      <item.icon 
-                        className={`w-5 h-5 ${
-                          item.status === "completed" 
-                            ? "text-primary" 
-                            : item.status === "current" 
-                              ? "text-primary" 
-                              : "text-muted-foreground"
-                        }`} 
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {loading ? (
+              <div className="col-span-full text-center text-muted-foreground">Loading...</div>
+            ) : courses.length === 0 ? (
+              <div className="col-span-full text-center text-muted-foreground">No courses found.</div>
+            ) : (
+              courses.map((course) => (
+                <div key={course.id} className="glass-card p-6">
+                  <div className="flex items-center gap-4 mb-4">
+                    {course.thumbnail_url && (
+                      <img
+                        src={course.thumbnail_url}
+                        alt=""
+                        className="w-16 h-16 rounded object-cover"
                       />
-                      <div className="flex-1">
-                        <p className={`font-medium ${
-                          item.status === "upcoming" ? "text-muted-foreground" : "text-foreground"
-                        }`}>
-                          {item.title}
-                        </p>
-                      </div>
-                      {item.status === "current" && (
-                        <span className="text-xs font-medium text-primary">In Progress</span>
-                      )}
+                    )}
+                    <div>
+                      <h3 className="font-semibold">{course.title}</h3>
+                      <p className="text-sm text-muted-foreground">{course.category}</p>
                     </div>
-                  ))}
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-3">{course.description}</p>
                 </div>
+              ))
+            )}
+          </div>
+          {categories.map((cat) => (
+            <div key={cat || 'uncat'} className="mt-10">
+              <h2 className="font-display text-2xl font-semibold mb-3">{cat}</h2>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {courses.filter(c => c.category === cat).map(course => (
+                  <div key={course.id} className="glass-card p-6">
+                    <div className="flex items-center gap-4 mb-4">
+                      {course.thumbnail_url && (
+                        <img
+                          src={course.thumbnail_url}
+                          alt=""
+                          className="w-16 h-16 rounded object-cover"
+                        />
+                      )}
+                      <div>
+                        <h3 className="font-semibold">{course.title}</h3>
+                        <p className="text-sm text-muted-foreground">{course.category}</p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-3">{course.description}</p>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* CTA */}
-        <section className="py-20 lg:py-32 bg-foreground">
-          <div className="section-container">
-            <div className="max-w-3xl mx-auto text-center">
-              <h2 className="font-display text-3xl lg:text-4xl font-bold text-background mb-6">
-                Ready to become a <span className="text-primary">successful seeker</span>?
-              </h2>
-              <p className="text-background/70 text-lg mb-8">
-                Join our community and start your guided learning journey today.
-              </p>
-              <Button variant="hero" size="xl" asChild>
-                <Link to="/signup">
-                  Get Started Free
-                  <ArrowRight className="w-5 h-5" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
+          ))}
+        </div>
       </main>
-
       <Footer />
     </div>
   );

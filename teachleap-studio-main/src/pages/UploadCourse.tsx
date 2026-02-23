@@ -105,10 +105,10 @@ export default function UploadCourse() {
       
       navigate("/dashboard");
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message || "Failed to create course",
+        description: error instanceof Error ? error.message : "Failed to create course",
         variant: "destructive",
       });
     } finally {
